@@ -8,22 +8,15 @@ import com.example.domain.models.PipelineErrorType
 import com.k2fsa.sherpa.onnx.FeatureConfig
 import com.k2fsa.sherpa.onnx.OfflineModelConfig
 import com.k2fsa.sherpa.onnx.OfflineRecognizer
+import com.k2fsa.sherpa.onnx.OfflineMoonshineModelConfig
 import com.k2fsa.sherpa.onnx.OfflineRecognizerConfig
 import com.k2fsa.sherpa.onnx.OfflineWhisperModelConfig
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import java.util.Locale
 
-/**
- * Bundled multilingual Whisper Tiny INT8 STT.
- *
- * The three model files are shipped inside the app under `assets/whisper/tiny/`. No download, ZIP
- * import, custom speech pack, or user-managed model path exists. A recognizer is created from the
- * Android AssetManager and rebuilt only when the requested Whisper language changes; all decode
- * work is serialized so at most one native model is resident at a time.
- */
+/** Runs one bundled recognizer at a time. All native creation, decoding and release share a mutex. */
 class SherpaOnnxSttEngine(private val context: Context) : SttDecoder {
 
     @Volatile
@@ -49,18 +42,22 @@ class SherpaOnnxSttEngine(private val context: Context) : SttDecoder {
             )
         }
 
-        val whisperLanguage = normalizeLanguage(languageCode)
-            ?: return SttDecode.Failure(
-                PipelineErrorType.UNSUPPORTED_SOURCE_LANGUAGE,
-                "Whisper Tiny has no language token for $languageCode"
-            )
+        val profile = CapabilityRegistry.stageProfile(languageCode)
+        if (profile == null || !profile.sttAvailable) {
+            return SttDecode.Failure(PipelineErrorType.UNSUPPORTED_SOURCE_LANGUAGE, languageCode)
+        }
+        val engineName = if (profile.sttModelId == CapabilityRegistry.ODIA_STT_MODEL_ID) {
+            "Shruti Odia"
+        } else {
+            ENGINE_NAME
+        }
 
         return withContext(Dispatchers.Default) {
             recognizerMutex.withLock {
-                val current = ensureRecognizerLocked(whisperLanguage)
+                val current = ensureRecognizerLocked(profile)
                     ?: return@withLock SttDecode.Failure(
                         PipelineErrorType.STT_MODEL_MISSING,
-                        "bundled Whisper Tiny assets are unavailable"
+                        "Could not load $engineName"
                     )
 
                 val samples = FloatArray(pcm16.size) { index -> pcm16[index] / 32768.0f }
@@ -74,7 +71,7 @@ class SherpaOnnxSttEngine(private val context: Context) : SttDecoder {
                         runCatching { stream.release() }
                     }
                 } catch (error: Exception) {
-                    Log.e(TAG, "Whisper Tiny decode failed", error)
+                    Log.e(TAG, "$engineName decode failed", error)
                     return@withLock SttDecode.Failure(
                         PipelineErrorType.STT_FAILURE,
                         error.message ?: "native decode failed"
@@ -85,13 +82,13 @@ class SherpaOnnxSttEngine(private val context: Context) : SttDecoder {
                 if (text.isEmpty()) {
                     SttDecode.Failure(
                         PipelineErrorType.STT_LOW_CONFIDENCE,
-                        "Whisper Tiny returned empty text"
+                        "$engineName returned empty text"
                     )
                 } else {
                     Log.d(TAG, "decoded ${pcm16.size} samples, detected language=${result.lang}")
                     // Whisper's Kotlin result exposes no probability; confidence stays null rather
                     // than inventing a number.
-                    SttDecode.Text(text, null, ENGINE_NAME)
+                    SttDecode.Text(text, null, engineName)
                 }
             }
         }
@@ -100,25 +97,35 @@ class SherpaOnnxSttEngine(private val context: Context) : SttDecoder {
     /** Public for tests and capability checks; no native model is loaded by this call. */
     fun supportsLanguage(languageCode: String): Boolean = isLanguageSupported(languageCode)
 
-    @Synchronized
-    fun unload() {
-        recognizer?.let { runCatching { it.release() } }
+    suspend fun unload() = recognizerMutex.withLock { releaseLocked() }
+
+    private fun releaseLocked() {
+        recognizer?.release()
         recognizer = null
         recognizerLanguage = null
     }
 
-    private fun ensureRecognizerLocked(whisperLanguage: String): OfflineRecognizer? {
+    private fun ensureRecognizerLocked(profile: CapabilityRegistry.StageProfile): OfflineRecognizer? {
         val existing = recognizer
-        if (existing != null && recognizerLanguage == whisperLanguage) return existing
-        if (existing != null) {
-            runCatching { existing.release() }
-            recognizer = null
-            recognizerLanguage = null
-        }
-        if (!bundledAssetsPresent()) return null
+        if (existing != null && recognizerLanguage == profile.code) return existing
+        releaseLocked()
 
-        val created = try {
-            val config = OfflineRecognizerConfig(
+        val config = if (profile.sttModelId == CapabilityRegistry.ODIA_STT_MODEL_ID) {
+            OfflineRecognizerConfig(
+                modelConfig = OfflineModelConfig(
+                    moonshine = OfflineMoonshineModelConfig(
+                        preprocessor = "$ODIA_DIR/preprocess.onnx",
+                        encoder = "$ODIA_DIR/encode.onnx",
+                        uncachedDecoder = "$ODIA_DIR/uncached_decode.onnx",
+                        cachedDecoder = "$ODIA_DIR/cached_decode.onnx"
+                    ),
+                    tokens = "$ODIA_DIR/tokens.txt",
+                    numThreads = NUM_THREADS,
+                    modelType = "moonshine"
+                )
+            )
+        } else {
+            OfflineRecognizerConfig(
                 featConfig = FeatureConfig(
                     sampleRate = AudioProcessor.SAMPLE_RATE_HZ,
                     featureDim = WHISPER_FEATURE_DIM
@@ -127,7 +134,7 @@ class SherpaOnnxSttEngine(private val context: Context) : SttDecoder {
                     whisper = OfflineWhisperModelConfig(
                         encoder = "$ASSET_DIR/tiny-encoder.int8.onnx",
                         decoder = "$ASSET_DIR/tiny-decoder.int8.onnx",
-                        language = whisperLanguage,
+                        language = profile.sttCode ?: return null,
                         task = "transcribe",
                         tailPaddings = WHISPER_TAIL_PADDINGS
                     ),
@@ -136,30 +143,17 @@ class SherpaOnnxSttEngine(private val context: Context) : SttDecoder {
                     modelType = "whisper"
                 )
             )
+        }
+
+        val created = try {
             OfflineRecognizer(assetManager = context.assets, config = config)
         } catch (error: Exception) {
-            Log.e(TAG, "failed to create bundled Whisper Tiny recognizer", error)
-            null
-        } ?: return null
-
+            Log.e(TAG, "Could not load recognizer for ${profile.code}", error)
+            return null
+        }
         recognizer = created
-        recognizerLanguage = whisperLanguage
+        recognizerLanguage = profile.code
         return created
-    }
-
-    private fun bundledAssetsPresent(): Boolean = runCatching {
-        val names = context.assets.list(ASSET_DIR)?.toSet().orEmpty()
-        REQUIRED_ASSETS.all { it in names }
-    }.getOrDefault(false)
-
-    /**
-     * Whisper's published multilingual vocabulary contains these Whisly source codes. Other
-     * registry languages remain available for typing but are UNAVAILABLE for speech. `en-IN`
-     * normalizes to `en`.
-     */
-    private fun normalizeLanguage(languageCode: String): String? {
-        val normalized = languageCode.lowercase(Locale.US).substringBefore('-')
-        return CapabilityRegistry.whisperCode(normalized)
     }
 
     companion object {
@@ -168,17 +162,14 @@ class SherpaOnnxSttEngine(private val context: Context) : SttDecoder {
         /** Decoder vocabulary support only; speech readiness also requires a measured tier. */
         @JvmStatic
         fun isLanguageSupported(languageCode: String): Boolean =
-            CapabilityRegistry.whisperCode(languageCode) != null
+            CapabilityRegistry.stageProfile(languageCode)?.sttModelId == CapabilityRegistry.ODIA_STT_MODEL_ID ||
+                CapabilityRegistry.whisperCode(languageCode) != null
 
         const val ENGINE_NAME = "sherpa-onnx Whisper Tiny INT8 multilingual"
+        private const val ODIA_DIR = "shruti/or"
         const val ASSET_DIR = "whisper/tiny"
         const val WHISPER_FEATURE_DIM = 80
         const val WHISPER_TAIL_PADDINGS = 1000
         const val NUM_THREADS = 2
-        val REQUIRED_ASSETS = setOf(
-            "tiny-encoder.int8.onnx",
-            "tiny-decoder.int8.onnx",
-            "tiny-tokens.txt"
-        )
     }
 }

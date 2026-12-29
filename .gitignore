@@ -73,6 +73,7 @@ desktop.ini
 **/*.onnx
 # Step 2: these two INT8 ONNX files are bundled app assets, not downloaded models.
 !whisly/app/src/main/assets/whisper/tiny/*.onnx
+!whisly/app/src/main/assets/shruti/or/*.onnx
 *.tflite
 **/*.tflite
 *.bin

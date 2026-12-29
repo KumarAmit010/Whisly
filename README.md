@@ -1,3 +1,9 @@
+## Odia transcription preview
+
+On the Translate screen, select Odia, tap the microphone, speak, and tap again. Review, edit, or copy the transcript. Recognition runs offline using the bundled [Shruti Odia sherpa-onnx export](https://huggingface.co/udgamlabs/Shruti-ONNX/tree/a15d53d46583a36213432797e4f5318d9f552437/or/sherpa-onnx) from Udgam Labs (Apache 2.0). Hindi and English audio output from Odia speech is planned.
+
+The recognizer produced Odia text from three FLEURS development recordings in a Windows CPU smoke test with sherpa-onnx 1.13.5. All three contained transcription errors. An Android 17 (API 37) emulator test in airplane mode decoded a 10-second recording using the APK’s bundled model and returned an editable transcript containing the spoken word ହାତୀ (elephant). Physical-phone microphone performance and conversational accuracy still need testing. The upstream app and its original evaluation are documented below.
+
 <div align="center">
 
 <img src="https://capsule-render.vercel.app/api?type=waving&amp;color=0:49352B,100:EBAF96&amp;height=170&amp;section=header&amp;text=Whisly&amp;fontSize=66&amp;fontColor=F8F2EC&amp;animation=fadeIn&amp;animationDuration=1.6" width="100%" alt="Whisly — on-device speech translation" />

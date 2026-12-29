@@ -56,6 +56,14 @@ object TranscriptFirewall {
         val text = sanitize(raw)
         if (text.isEmpty()) return Result(Outcome.FAIL, "", confidence)
         if (!CapabilityRegistry.textMatchesLanguageScript(text, languageCode)) {
+            // Shruti can spell English loanwords in Latin script. Keep mixed Odia for review.
+            if (CapabilityRegistry.stageProfile(languageCode)?.sttModelId == CapabilityRegistry.ODIA_STT_MODEL_ID) {
+                val scripts = text.codePoints().filter { Character.isLetter(it) }.toArray()
+                    .map { CapabilityRegistry.scriptBlockOf(it) }.toSet()
+                if (scripts == setOf("ORYA", "LATN")) {
+                    return Result(Outcome.LOW_CONFIDENCE, text, confidence)
+                }
+            }
             return Result(Outcome.FAIL, "", confidence)
         }
         val outcome = when {

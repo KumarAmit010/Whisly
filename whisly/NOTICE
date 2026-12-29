@@ -7,3 +7,5 @@ See `/licenses/NOTICE` for the full license audit table covering all models, voi
 - **Simple Icons GitHub Mark (`app/src/main/res/drawable/ic_github.xml`)**: CC0 1.0 Universal
 - **Downloadable On-Device Models (Silero VAD, IndicConformer, Whisper, IndicTrans2 Distilled, Indic-TTS, Kokoro-82M, GlotLID)**: MIT License / Apache License 2.0
 - **License Gate Exclusions**: GPL-3.0 `piper1-gpl` / `espeak-ng` and CC-BY-SA 3.0 `fastText lid.176.ftz` are excluded from the APK.
+
+- Shruti Odia by Udgam Labs (Apache License 2.0), with models, license and upstream notices in `app/src/main/assets/shruti/or/`. Source revision `udgamlabs/Shruti-ONNX@a15d53d46583a36213432797e4f5318d9f552437`.

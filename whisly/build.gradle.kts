@@ -6,7 +6,3 @@ plugins {
   alias(libs.plugins.secrets) apply false
   alias(libs.plugins.google.services) apply false
 }
-
-allprojects {
-  layout.buildDirectory.set(file("C:/Users/danse/AppData/Local/Temp/whisly_build/${project.name}"))
-}

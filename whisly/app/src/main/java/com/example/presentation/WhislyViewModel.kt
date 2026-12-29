@@ -31,6 +31,7 @@ import com.example.data.repositories.WhislyRepository
 import com.example.domain.models.ConversationTurn
 import com.example.domain.models.PipelineErrorType
 import com.example.domain.models.PipelineStage
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -45,8 +46,8 @@ import kotlinx.coroutines.launch
 import java.util.UUID
 
 data class TranslateUiState(
-    val sourceLangCode: String = "ta",
-    val targetLangCode: String = "bn",
+    val sourceLangCode: String = "or",
+    val targetLangCode: String = "en",
     val detectedSourceLangCode: String? = null,
     val ambiguousLanguageCandidates: List<String> = emptyList(),
     val isOnline: Boolean = false,
@@ -268,7 +269,7 @@ class WhislyViewModel(application: Application) : AndroidViewModel(application) 
                     val restoredSource = settings.defaultSourceLang.takeIf {
                         it != CapabilityRegistry.AUTO_DETECT_CODE &&
                             CapabilityRegistry.getLanguage(it)?.canListen == true
-                    } ?: "ta"
+                    } ?: "or"
                     _uiState.update {
                         it.copy(
                             sourceLangCode = restoredSource,
@@ -303,7 +304,7 @@ class WhislyViewModel(application: Application) : AndroidViewModel(application) 
      * PHASE 8 — Unloads resident STT/MT models and trims TTS audio cache on memory pressure or backgrounding.
      */
     fun onTrimMemory(@Suppress("UNUSED_PARAMETER") level: Int) {
-        sttEngine.unload()
+        viewModelScope.launch(Dispatchers.Default) { sttEngine.unload() }
         if (pipelineInitialized) {
             pipeline.unloadModelsOnMemoryPressure()
         }
@@ -318,7 +319,7 @@ class WhislyViewModel(application: Application) : AndroidViewModel(application) 
         if (ttsEngineInitialized) {
             ttsEngine.stopSpeaking()
         }
-        sttEngine.unload()
+        viewModelScope.launch(Dispatchers.Default) { sttEngine.unload() }
         if (pipelineInitialized) {
             pipeline.unloadModelsOnMemoryPressure()
         }
@@ -328,8 +329,8 @@ class WhislyViewModel(application: Application) : AndroidViewModel(application) 
         _uiState.update { it.copy(isOnline = isOnline) }
     }
 
-    fun completeOnboarding(preferredSource: String = "ta", preferredTarget: String = "bn") {
-        val safeSource = speechSourceOrNull(preferredSource) ?: "ta"
+    fun completeOnboarding(preferredSource: String = "or", preferredTarget: String = "en") {
+        val safeSource = CapabilityRegistry.getLanguage(preferredSource)?.code ?: "or"
         viewModelScope.launch {
             repository.updateSettings {
                 it.copy(

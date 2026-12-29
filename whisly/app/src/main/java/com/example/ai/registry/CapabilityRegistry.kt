@@ -664,6 +664,7 @@ object CapabilityRegistry {
     enum class StageTier { VERIFIED, BETA, UNAVAILABLE }
 
     const val NO_ML_KIT_TAG = "NONE"
+    const val ODIA_STT_MODEL_ID = "shruti_odia_moonshine"
     const val BUNDLED_STT_MODEL_ID = "sherpa_onnx_whisper_tiny_int8"
     const val TEMPORARY_TTS_VOICE_ID = "system_tts"
 
@@ -673,7 +674,7 @@ object CapabilityRegistry {
      *
      * Measured facts (2026-11-23):
      * - English CER ~0.1021 but garbage 10% > 1% gate, so STT is BETA, never VERIFIED.
-     * - Every Indic language decoded unusably or with wrong-script garbage, so STT is UNAVAILABLE.
+     * - The bundled Whisper model is enabled only for English. Odia uses its own Shruti model.
      * - `or` and `sat` have no Whisper tokenizer token, so they cannot be forced at all.
      * - No device TTS voice, MT chrF/WER, or acoustic LID measurement exists, so those tiers
      *   are UNAVAILABLE until real evidence is supplied. Typed ML Kit text translation remains
@@ -694,7 +695,7 @@ object CapabilityRegistry {
         val lidTier: StageTier,
         val ttsTier: StageTier
     ) {
-        val sttAvailable: Boolean get() = sttModelId != null && sttCode != null && sttTier != StageTier.UNAVAILABLE
+        val sttAvailable: Boolean get() = sttModelId != null && sttTier != StageTier.UNAVAILABLE
         val textTranslationAvailable: Boolean get() = mlKitTranslationTag != NO_ML_KIT_TAG
         val lidAvailable: Boolean get() = mlKitLidTag != NO_ML_KIT_TAG && lidTier != StageTier.UNAVAILABLE
         val ttsAvailable: Boolean get() = ttsLocale != null && ttsTier != StageTier.UNAVAILABLE
@@ -797,10 +798,14 @@ object CapabilityRegistry {
         lidTag: String?,
         vararg scripts: Pair<String, List<IntRange>>
     ): StageProfile {
-        val sttMeasured = code == "en"
+        val modelId = when (code) {
+            "en" -> BUNDLED_STT_MODEL_ID
+            "or" -> ODIA_STT_MODEL_ID
+            else -> null
+        }
         return StageProfile(
             code = code,
-            sttModelId = if (sttMeasured) BUNDLED_STT_MODEL_ID else null,
+            sttModelId = modelId,
             sttCode = whisperCode,
             mlKitTranslationTag = translateTag ?: NO_ML_KIT_TAG,
             mlKitLidTag = lidTag ?: NO_ML_KIT_TAG,
@@ -808,7 +813,7 @@ object CapabilityRegistry {
             ttsVoiceId = TEMPORARY_TTS_VOICE_ID,
             scriptBlocks = scripts.map { it.first }.toSet(),
             scriptRanges = scripts.flatMap { it.second },
-            sttTier = if (sttMeasured) StageTier.BETA else StageTier.UNAVAILABLE,
+            sttTier = if (modelId != null) StageTier.BETA else StageTier.UNAVAILABLE,
             mtTier = StageTier.UNAVAILABLE,
             lidTier = StageTier.UNAVAILABLE,
             ttsTier = StageTier.UNAVAILABLE
@@ -931,7 +936,7 @@ object CapabilityRegistry {
             englishName = entry.name,
             nativeName = entry.nativeName,
             scriptName = entry.script,
-            sttModelId = entry.sttPackId ?: "",
+            sttModelId = stageProfile(entry.code)?.sttModelId.orEmpty(),
             mtModelId = entry.mtPackId,
             ttsModelId = entry.ttsPackId,
             sttAvailable = canRunSpeechRecognition(entry.code),

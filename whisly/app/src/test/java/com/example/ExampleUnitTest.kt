@@ -521,9 +521,9 @@ class ExampleUnitTest {
         val manifestCodes = CapabilityRegistry.allLanguages.map { it.code }.toSet()
         assertEquals(manifestCodes, CapabilityRegistry.stageProfiles.keys)
         val seeded = CapabilityRegistry.buildInitialLanguageEntities()
-        assertEquals(listOf("en"), seeded.filter { it.canListen }.map { it.code })
+        assertEquals(listOf("en", "or"), seeded.filter { it.canListen }.map { it.code })
         assertEquals(
-            listOf("en"),
+            listOf("en", "or"),
             CapabilityRegistry.allLanguages.filter { CapabilityRegistry.canRunSpeechRecognition(it.code) }
                 .map { it.code }
         )
@@ -551,6 +551,15 @@ class ExampleUnitTest {
     }
 
     @Test
+    fun `Odia recognizer keeps mixed loanwords for review without accepting English-only output`() {
+        val mixed = "ମୋ bus ଆସିଲା"
+        val result = TranscriptFirewall.evaluateForLanguage(mixed, "or", null)
+        assertEquals(TranscriptFirewall.Outcome.LOW_CONFIDENCE, result.outcome)
+        assertEquals(mixed, result.text)
+        assertEquals(TranscriptFirewall.Outcome.FAIL, TranscriptFirewall.evaluateForLanguage("bus", "or", null).outcome)
+    }
+
+    @Test
     fun `tts script gate fails closed for wrong-script text and ignores digits`() {
         assertTrue(CapabilityRegistry.textMatchesLanguageScript("Hello 123!", "en"))
         assertTrue(CapabilityRegistry.textMatchesLanguageScript("नमस्ते 123।", "hi"))
@@ -563,7 +572,9 @@ class ExampleUnitTest {
     @Test
     fun `single registry carries measured tiers and delegates language tags`() {
         assertEquals(StageTier.BETA, CapabilityRegistry.sttTier("en"))
-        for (code in listOf("hi", "bn", "ta", "te", "kn", "ml", "mr", "gu", "pa", "ur", "or", "as", "sat")) {
+        assertEquals(StageTier.BETA, CapabilityRegistry.sttTier("or-IN"))
+        assertEquals(CapabilityRegistry.ODIA_STT_MODEL_ID, CapabilityRegistry.stageProfile("or")?.sttModelId)
+        for (code in listOf("hi", "bn", "ta", "te", "kn", "ml", "mr", "gu", "pa", "ur", "as", "sat")) {
             assertEquals("STT tier for $code", StageTier.UNAVAILABLE, CapabilityRegistry.sttTier(code))
             assertFalse("No Indic language may own speech for $code", CapabilityRegistry.canRunSpeechRecognition(code))
         }
@@ -789,12 +800,12 @@ class ExampleUnitTest {
     }
 
     @Test
-    fun `Whisper language gate accepts published token codes and rejects registry gaps`() {
+    fun `bundled recognizers cover Whisper tokens and the dedicated Odia model`() {
         val supported = listOf(
             "as", "bn", "en", "en-IN", "gu", "hi", "kn", "ml", "mr", "ne", "pa", "sa", "sd",
-            "ta", "te", "ur"
+            "ta", "te", "ur", "or", "or-IN"
         )
-        val unsupported = listOf("brx", "doi", "ks", "kok", "mai", "mni", "or", "sat")
+        val unsupported = listOf("brx", "doi", "ks", "kok", "mai", "mni", "sat")
         supported.forEach { assertTrue("$it should be supported", com.example.ai.stt.SherpaOnnxSttEngine.isLanguageSupported(it)) }
         unsupported.forEach { assertFalse("$it must remain unavailable for bundled STT", com.example.ai.stt.SherpaOnnxSttEngine.isLanguageSupported(it)) }
     }

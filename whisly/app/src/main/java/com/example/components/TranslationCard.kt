@@ -61,6 +61,7 @@ fun TranslationWorkspaceCard(
     ttsSupportedForTarget: Boolean,
     onTranscriptChanged: (String) -> Unit,
     onConfirmAndTranslate: () -> Unit,
+    onCopyTranscript: (() -> Unit)? = null,
     onTranslatedTextEdited: (String) -> Unit,
     onPlayAudio: () -> Unit,
     onStopAudio: () -> Unit,
@@ -140,7 +141,11 @@ fun TranslationWorkspaceCard(
                 onValueChange = onTranscriptChanged,
                 placeholder = {
                     Text(
-                        text = "Speak with the microphone or type/edit recognized speech here before translating…",
+                        text = if (onCopyTranscript != null) {
+                            "Your Odia transcript will appear here"
+                        } else {
+                            "Speak with the microphone or type/edit recognized speech here before translating…"
+                        },
                         style = MaterialTheme.typography.bodyMedium.copy(
                             color = colors.mutedText.copy(alpha = 0.7f)
                         )
@@ -171,7 +176,7 @@ fun TranslationWorkspaceCard(
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Button(
-                    onClick = onConfirmAndTranslate,
+                    onClick = onCopyTranscript ?: onConfirmAndTranslate,
                     enabled = recognizedTranscript.isNotBlank(),
                     shape = RoundedCornerShape(WhislyTokens.RadiusControl),
                     colors = ButtonDefaults.buttonColors(
@@ -190,7 +195,9 @@ fun TranslationWorkspaceCard(
                     )
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(
-                        text = if (stage == PipelineStage.AWAITING_CONFIRMATION) {
+                        text = if (onCopyTranscript != null) {
+                            "Copy transcript"
+                        } else if (stage == PipelineStage.AWAITING_CONFIRMATION) {
                             "Confirm & Translate"
                         } else {
                             "Translate"
@@ -202,6 +209,8 @@ fun TranslationWorkspaceCard(
                     )
                 }
             }
+
+            if (onCopyTranscript != null) return@Column
 
             Spacer(modifier = Modifier.height(WhislyTokens.Space16))
             HorizontalDivider(color = colors.border)

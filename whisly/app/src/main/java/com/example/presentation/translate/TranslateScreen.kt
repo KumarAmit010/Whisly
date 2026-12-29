@@ -95,6 +95,7 @@ fun TranslateScreen(
     val colors = WhislyDesign.colors
     val sourceLang = languages.find { it.code == uiState.sourceLangCode }
     val targetLang = languages.find { it.code == uiState.targetLangCode }
+    val odiaTranscription = uiState.sourceLangCode == "or"
     val isPairVerifiedOffline = (sourceLang?.code == "en" || sourceLang?.isInstalled == true) &&
         (targetLang?.code == "en" || targetLang?.isInstalled == true)
     val ttsSupportedForTarget = targetLang?.canSpeak == true || targetLang?.ttsCapability == "SYSTEM_FALLBACK_ONLY"
@@ -192,7 +193,8 @@ fun TranslateScreen(
                 ?: uiState.activeError?.let { err ->
                     if (err.userMessage.isNotBlank()) err.userMessage else err.title
                 }
-            val showBanner = bannerErrorMessage != null || !isPairVerifiedOffline
+            val showPackPrompt = !odiaTranscription && !isPairVerifiedOffline
+            val showBanner = bannerErrorMessage != null || showPackPrompt
             AnimatedVisibility(visible = showBanner) {
                 Surface(
                     shape = RoundedCornerShape(WhislyTokens.RadiusButtonInput),
@@ -226,7 +228,7 @@ fun TranslateScreen(
                             ),
                             modifier = Modifier.weight(1f)
                         )
-                        if (!isPairVerifiedOffline) {
+                        if (showPackPrompt) {
                             TextButton(
                                 onClick = onNavigateToLanguages,
                                 modifier = Modifier.testTag("banner_install_pack_button")
@@ -260,6 +262,8 @@ fun TranslateScreen(
 
             // 3. Central Microphone Control & Real Audio Waveform
             val statusHintText = when {
+                odiaTranscription && pipelineStage == PipelineStage.IDLE -> "Tap to transcribe Odia offline"
+                odiaTranscription -> pipelineStage.statusLabel
                 !isPairVerifiedOffline -> "Download ${targetLang?.englishName ?: "pack"} to translate offline"
                 pipelineStage == PipelineStage.IDLE -> ""
                 else -> pipelineStage.statusLabel
@@ -302,6 +306,9 @@ fun TranslateScreen(
                 ttsSupportedForTarget = ttsSupportedForTarget,
                 onTranscriptChanged = onTranscriptChanged,
                 onConfirmAndTranslate = onConfirmAndTranslate,
+                onCopyTranscript = if (odiaTranscription) {
+                    { clipboard.setText(AnnotatedString(uiState.recognizedTranscript)) }
+                } else null,
                 onTranslatedTextEdited = onTranslatedTextEdited,
                 onPlayAudio = onPlayAudio,
                 onStopAudio = onStopAudio,

@@ -155,8 +155,8 @@ data class VoicePreferenceEntity(
 data class AppSettingsEntity(
     @PrimaryKey val id: String = "default_settings",
     val onboardingCompleted: Boolean = false,
-    val defaultSourceLang: String = "ta",
-    val defaultTargetLang: String = "bn",
+    val defaultSourceLang: String = "or",
+    val defaultTargetLang: String = "en",
     val offlineOnlyMode: Boolean = true,
     val speechSpeed: Float = 1.0f,
     val autoPlayTranslatedSpeech: Boolean = true,

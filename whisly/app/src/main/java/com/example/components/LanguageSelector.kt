@@ -441,7 +441,11 @@ private fun LanguagePickerRow(
             }
             Spacer(modifier = Modifier.height(2.dp))
             Text(
-                text = if (item.isInstalled) "Downloaded" else "Download required",
+                text = when {
+                    item.code == "or" -> "Offline transcription included"
+                    item.isInstalled -> "Downloaded"
+                    else -> "Download required"
+                },
                 style = MaterialTheme.typography.labelSmall.copy(
                     color = if (item.isInstalled) WhislyTokens.Success else colors.mutedText
                 )
@@ -449,10 +453,10 @@ private fun LanguagePickerRow(
         }
 
         Row(verticalAlignment = Alignment.CenterVertically) {
-            if (item.isInstalled) {
+            if (item.isInstalled || item.code == "or") {
                 Icon(
                     imageVector = Icons.Filled.CheckCircle,
-                    contentDescription = "Downloaded",
+                    contentDescription = null,
                     tint = if (isSelected) colors.primaryAccent else WhislyTokens.Success,
                     modifier = Modifier.size(20.dp)
                 )

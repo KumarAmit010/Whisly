@@ -176,10 +176,11 @@ fun WhislyOnboardingScreen(
     }
 
     var currentPage by remember { mutableIntStateOf(0) }
-    var selectedSource by remember { mutableStateOf("ta") }
-    var selectedTarget by remember { mutableStateOf("bn") }
+    var selectedSource by remember { mutableStateOf("or") }
+    var selectedTarget by remember { mutableStateOf("en") }
 
     val quickLanguagePairs = listOf(
+        Triple("or", "en", "ଓଡ଼ିଆ (Odia) · Transcription preview"),
         Triple("ta", "bn", "தமிழ் (Tamil) → বাংলা (Bengali)"),
         Triple("bn", "ta", "বাংলা (Bengali) → தமிழ் (Tamil)"),
         Triple("ta", "hi", "தமிழ் (Tamil) → हिन्दी (Hindi)"),

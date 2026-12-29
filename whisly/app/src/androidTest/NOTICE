@@ -1,0 +1,5 @@
+fleurs-odia.pcm is derived from Google FLEURS, Odia (or_in), development split,
+10011106960538242224.wav. Converted to 16-bit little-endian mono PCM at 16 kHz
+for an Android instrumented recognition test. The test asset is excluded from the app.
+Source: https://huggingface.co/datasets/google/fleurs
+License: Creative Commons Attribution 4.0, https://creativecommons.org/licenses/by/4.0/
