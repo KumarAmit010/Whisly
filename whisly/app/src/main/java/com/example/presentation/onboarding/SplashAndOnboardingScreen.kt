@@ -180,7 +180,8 @@ fun WhislyOnboardingScreen(
     var selectedTarget by remember { mutableStateOf("en") }
 
     val quickLanguagePairs = listOf(
-        Triple("or", "en", "ଓଡ଼ିଆ (Odia) · Transcription preview"),
+        Triple("or", "en", "ଓଡ଼ିଆ (Odia) → English"),
+        Triple("or", "hi", "ଓଡ଼ିଆ (Odia) → हिन्दी (Hindi)"),
         Triple("ta", "bn", "தமிழ் (Tamil) → বাংলা (Bengali)"),
         Triple("bn", "ta", "বাংলা (Bengali) → தமிழ் (Tamil)"),
         Triple("ta", "hi", "தமிழ் (Tamil) → हिन्दी (Hindi)"),

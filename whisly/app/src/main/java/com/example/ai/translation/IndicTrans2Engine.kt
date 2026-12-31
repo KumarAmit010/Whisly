@@ -149,7 +149,9 @@ class IndicTrans2Engine(
         val translatedSentences = ArrayList<String>(sentences.size)
 
         for (sentence in sentences) {
-            val (maskedSentence, placeholders) = maskPreservedEntities(sentence)
+            val (maskedSentence, placeholders) = if (OdiaPacks.supports(source, target)) {
+                sentence to emptyMap<String, String>()
+            } else maskPreservedEntities(sentence)
             val rawDecoded: String? = when (directedPair.method) {
                 CapabilityRegistry.TranslationRouteMethod.DIRECT -> {
                     neuralSessionDelegate?.invoke(maskedSentence, source.lowercase(), target.lowercase())

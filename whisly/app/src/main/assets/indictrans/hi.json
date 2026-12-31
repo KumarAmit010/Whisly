@@ -1,0 +1,31 @@
+{
+  "repo": "hari31416/indictrans2-indic-indic-dist-320M-ONNX-int8",
+  "revision": "b04956dee2f2a3e06e44bf09f8d654a6b81af99a",
+  "files": [
+    {
+      "name": "decoder_model.onnx",
+      "size": 2037642,
+      "sha256": "33f6dd13aff20d67cb659cc534b918f947c75691c7ee54a5494406f757923092"
+    },
+    {
+      "name": "decoder_shared.onnx.data",
+      "size": 203048944,
+      "sha256": "5b35423deb71577d1bb95d7abb702042bdf5724846e8b21a8cb9f6757c54dfd7"
+    },
+    {
+      "name": "decoder_with_past_model.onnx",
+      "size": 1850619,
+      "sha256": "0f1f620993308f01f23460a60d534e3bd92e73d8d6e74141bcdb7ecbaaf86abb"
+    },
+    {
+      "name": "encoder_model.onnx",
+      "size": 831435,
+      "sha256": "0b965dfef8d5ba16603a9fbcc9d326acf6438e2768c52f6816004d9956e15810"
+    },
+    {
+      "name": "encoder_model.onnx.data",
+      "size": 120068096,
+      "sha256": "914b82d0a08240d8cc133034a0958733ffc4d98b13a69111029ed8a85a9c159b"
+    }
+  ]
+}

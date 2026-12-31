@@ -110,3 +110,5 @@ captures/
 # Final deliverable mapping is large and reproducible from the release build;
 # its hash is recorded in SHA256SUMS.txt.
 whisly/deliverables/FINAL_APK/mapping.txt
+
+!whisly/app/src/main/assets/indictrans/source.bin

@@ -1,8 +1,14 @@
-## Odia transcription preview
+# Whisly · Odia voice translator preview
 
-On the Translate screen, select Odia, tap the microphone, speak, and tap again. Review, edit, or copy the transcript. Recognition runs offline using the bundled [Shruti Odia sherpa-onnx export](https://huggingface.co/udgamlabs/Shruti-ONNX/tree/a15d53d46583a36213432797e4f5318d9f552437/or/sherpa-onnx) from Udgam Labs (Apache 2.0). Hindi and English audio output from Odia speech is planned.
+Open **Translate** on an ARM64 Android phone. Select Odia and choose English or Hindi. Tap the download button once for each target you want. After setup you can use airplane mode. Tap the microphone, speak Odia, tap again, review the transcript and press **Confirm & Translate**. Enable auto-play or tap playback to hear the result. Speech output requires an installed offline Android voice for English (India) or Hindi (India).
 
-The recognizer produced Odia text from three FLEURS development recordings in a Windows CPU smoke test with sherpa-onnx 1.13.5. All three contained transcription errors. An Android 17 (API 37) emulator test in airplane mode decoded a 10-second recording using the APK’s bundled model and returned an editable transcript containing the spoken word ହାତୀ (elephant). Physical-phone microphone performance and conversational accuracy still need testing. The upstream app and its original evaluation are documented below.
+- The bundled [Shruti Odia model](https://huggingface.co/udgamlabs/Shruti-ONNX) handles speech recognition. Check names and numbers before confirming.
+- English uses [IndicTrans2 Indic–English](https://huggingface.co/hari31416/indictrans2-indic-en-dist-200M-ONNX-int8) (~234 MB). Hindi uses [IndicTrans2 Indic–Indic](https://huggingface.co/hari31416/indictrans2-indic-indic-dist-320M-ONNX-int8) (~328 MB). These downloads contain model weights only. Recognition and translation run locally.
+- For development, open the inner `whisly` directory in Android Studio. Run `gradlew.bat :app:assembleDebug :app:testDebugUnitTest`. The optional Android translation test expects both packs installed. The pinned model manifests and tokenizer tables live in `app/src/main/assets/indictrans`. Rebuild the tables with `python scripts/prepare_odia_tokenizers.py`.
+
+This is a debug preview. The original Whisly README and its earlier evaluation follow.
+
+---
 
 <div align="center">
 

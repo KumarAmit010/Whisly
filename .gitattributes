@@ -1,3 +1,5 @@
 *.onnx binary
+*.vocab text eol=lf
+*.bin binary
 **/assets/**/tokens.txt text eol=lf
 **/assets/whisper/tiny/tiny-tokens.txt text eol=lf

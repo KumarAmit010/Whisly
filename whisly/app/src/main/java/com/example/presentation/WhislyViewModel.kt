@@ -115,6 +115,9 @@ class WhislyViewModel(application: Application) : AndroidViewModel(application) 
 
     // Lazy AI Engine initialization so cold start never waits for MT/TTS
     private var pipelineInitialized = false
+    private val odiaTranslator by lazy { com.example.ai.translation.OdiaTranslator(application) }
+    private val odiaPacks by lazy { com.example.ai.translation.OdiaPacks(application) }
+
     private val mtEngine by lazy {
         IndicTrans2Engine(
             isPackInstalledAndVerified = { packId ->
@@ -139,6 +142,9 @@ class WhislyViewModel(application: Application) : AndroidViewModel(application) 
 
     suspend fun isPairReadyOffline(source: String, target: String): Boolean {
         if (source.equals(target, ignoreCase = true)) return false
+        if (com.example.ai.translation.OdiaPacks.supports(source, target)) {
+            return kotlinx.coroutines.withContext(Dispatchers.IO) { odiaPacks.installed(target) }
+        }
         return isLanguageReadyOffline(source) && isLanguageReadyOffline(target)
     }
 
@@ -148,6 +154,9 @@ class WhislyViewModel(application: Application) : AndroidViewModel(application) 
         if (trimmed.isEmpty()) return null
         if (src.equals(tgt, ignoreCase = true)) return null
 
+        if (com.example.ai.translation.OdiaPacks.supports(src, tgt)) {
+            return odiaTranslator.translate(trimmed, tgt)
+        }
         return com.example.ai.translation.RealOnDeviceTranslationService.translate(trimmed, src, tgt)
     }
     private var ttsEngineInitialized = false

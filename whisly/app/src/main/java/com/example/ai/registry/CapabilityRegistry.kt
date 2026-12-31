@@ -839,7 +839,8 @@ object CapabilityRegistry {
      * [typedTranslationUnavailableMessage] and must not enter the translation pipeline.
      */
     fun typedTranslationUnavailableLanguage(source: String, target: String): String? =
-        listOf(source, target).firstOrNull { mlKitTranslationTag(it) == null }
+        if (com.example.ai.translation.OdiaPacks.supports(source, target)) null
+        else listOf(source, target).firstOrNull { mlKitTranslationTag(it) == null }
 
     fun typedTranslationUnavailableMessage(code: String): String =
         "Translation isn't available for ${getLanguage(code)?.name ?: code} offline yet"

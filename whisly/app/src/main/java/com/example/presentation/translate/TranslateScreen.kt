@@ -29,6 +29,13 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import com.example.ai.translation.OdiaPacks
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalClipboardManager
@@ -96,7 +103,14 @@ fun TranslateScreen(
     val sourceLang = languages.find { it.code == uiState.sourceLangCode }
     val targetLang = languages.find { it.code == uiState.targetLangCode }
     val odiaTranscription = uiState.sourceLangCode == "or"
-    val isPairVerifiedOffline = (sourceLang?.code == "en" || sourceLang?.isInstalled == true) &&
+    val target = uiState.targetLangCode
+    val direct = OdiaPacks.supports(uiState.sourceLangCode, target)
+    val packs = remember { OdiaPacks(context.applicationContext) }
+    val scope = rememberCoroutineScope()
+    var installed by remember(target, direct) { mutableStateOf(direct && packs.installed(target)) }
+    var progress by remember(target) { mutableStateOf<Int?>(null) }
+    var failed by remember(target) { mutableStateOf(false) }
+    val isPairVerifiedOffline = if (direct) installed else (sourceLang?.code == "en" || sourceLang?.isInstalled == true) &&
         (targetLang?.code == "en" || targetLang?.isInstalled == true)
     val ttsSupportedForTarget = targetLang?.canSpeak == true || targetLang?.ttsCapability == "SYSTEM_FALLBACK_ONLY"
 
@@ -145,6 +159,34 @@ fun TranslateScreen(
                 isSourceAutoDetect = false,
                 allowAutoDetect = false
             )
+
+            if (direct && !installed) {
+                OutlinedButton(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                    enabled = progress == null,
+                    onClick = {
+                        progress = 0
+                        failed = false
+                        scope.launch {
+                            try {
+                                packs.download(target) { progress = it }
+                                installed = true
+                            } catch (error: java.io.IOException) {
+                                failed = true
+                            } finally {
+                                progress = null
+                            }
+                        }
+                    }
+                ) {
+                    val pack = if (target == "en") "English · 234 MB" else "Hindi · 328 MB"
+                    Text(when {
+                        progress != null -> "Downloading $pack · $progress%"
+                        failed -> "Download failed · Retry $pack"
+                        else -> "Download $pack"
+                    })
+                }
+            }
 
             // Ambiguous Language Confirmation Banner (e.g., Hindi vs Marathi or Bengali vs Assamese)
             AnimatedVisibility(visible = uiState.ambiguousLanguageCandidates.size >= 2) {
@@ -262,7 +304,7 @@ fun TranslateScreen(
 
             // 3. Central Microphone Control & Real Audio Waveform
             val statusHintText = when {
-                odiaTranscription && pipelineStage == PipelineStage.IDLE -> "Tap to transcribe Odia offline"
+                odiaTranscription && !installed && pipelineStage == PipelineStage.IDLE -> "Tap to transcribe Odia offline"
                 odiaTranscription -> pipelineStage.statusLabel
                 !isPairVerifiedOffline -> "Download ${targetLang?.englishName ?: "pack"} to translate offline"
                 pipelineStage == PipelineStage.IDLE -> ""
@@ -306,7 +348,7 @@ fun TranslateScreen(
                 ttsSupportedForTarget = ttsSupportedForTarget,
                 onTranscriptChanged = onTranscriptChanged,
                 onConfirmAndTranslate = onConfirmAndTranslate,
-                onCopyTranscript = if (odiaTranscription) {
+                onCopyTranscript = if (odiaTranscription && !installed) {
                     { clipboard.setText(AnnotatedString(uiState.recognizedTranscript)) }
                 } else null,
                 onTranslatedTextEdited = onTranslatedTextEdited,

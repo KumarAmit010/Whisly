@@ -9,6 +9,7 @@ plugins {
 }
 
 android {
+  packaging.jniLibs.pickFirsts += "**/libonnxruntime.so"
   namespace = "com.example"
   compileSdk { version = release(36) { minorApiLevel = 1 } }
 
@@ -138,6 +139,7 @@ dependencies {
   implementation(libs.androidx.navigation.compose)
   implementation(libs.androidx.room.ktx)
   // sherpa-onnx: Apache-2.0. Optional independent STT/TTS runtime (verify size impact).
+  implementation("com.microsoft.onnxruntime:onnxruntime-android:1.27.0")
   implementation("com.github.k2-fsa.sherpa-onnx:sherpa-onnx:1.13.5")
   implementation(libs.androidx.room.runtime)
   implementation("com.google.mlkit:translate:17.0.3")
