@@ -8,8 +8,16 @@ plugins {
   alias(libs.plugins.google.services)
 }
 
+// Sherpa and the Java bindings require different versioned OrtGetApiBase symbols.
+// Package each runtime with its own SONAME and keep the Java JNI dependency aligned.
+val nativeSpeech by configurations.creating { isTransitive = false }
+val nativeTranslation by configurations.creating { isTransitive = false }
+val sherpaArtifact = "com.github.k2-fsa.sherpa-onnx:sherpa-onnx:1.13.5"
+val translationArtifact = "com.microsoft.onnxruntime:onnxruntime-android:1.27.0"
+
 android {
-  packaging.jniLibs.pickFirsts += "**/libonnxruntime.so"
+  sourceSets.getByName("main").jniLibs.srcDir(layout.buildDirectory.dir("generated/speechRuntime").get().asFile)
+  packaging.jniLibs.pickFirsts += setOf("**/libonnxruntime.so", "**/libonnxruntime4j_jni.so")
   namespace = "com.example"
   compileSdk { version = release(36) { minorApiLevel = 1 } }
 
@@ -139,8 +147,10 @@ dependencies {
   implementation(libs.androidx.navigation.compose)
   implementation(libs.androidx.room.ktx)
   // sherpa-onnx: Apache-2.0. Optional independent STT/TTS runtime (verify size impact).
-  implementation("com.microsoft.onnxruntime:onnxruntime-android:1.27.0")
-  implementation("com.github.k2-fsa.sherpa-onnx:sherpa-onnx:1.13.5")
+  implementation(sherpaArtifact)
+  nativeSpeech("$sherpaArtifact@aar")
+  nativeTranslation("$translationArtifact@aar")
+  implementation(translationArtifact)
   implementation(libs.androidx.room.runtime)
   implementation("com.google.mlkit:translate:17.0.3")
   // implementation(libs.coil.compose)
@@ -186,3 +196,32 @@ ksp {
   arg("room.schemaLocation", "$projectDir/schemas")
   arg("room.incremental", "true")
 }
+
+val extractSpeechRuntime by tasks.registering(Sync::class) {
+  from(zipTree(nativeSpeech.singleFile)) {
+    include("jni/arm64-v8a/libonnxruntime.so")
+  }
+  from(zipTree(nativeTranslation.singleFile)) {
+    include("jni/arm64-v8a/libonnxruntime.so", "jni/arm64-v8a/libonnxruntime4j_jni.so")
+    rename("libonnxruntime[.]so", "libonnxtransmt.so")
+  }
+  eachFile { path = path.removePrefix("jni/") }
+  includeEmptyDirs = false
+  into(layout.buildDirectory.dir("generated/speechRuntime"))
+  doLast {
+    // Both names occupy 17 bytes. Preserve all ELF offsets and version tables.
+    val oldName = "libonnxruntime.so".toByteArray()
+    val newName = "libonnxtransmt.so".toByteArray()
+    check(oldName.size == newName.size)
+    for (name in listOf("libonnxtransmt.so", "libonnxruntime4j_jni.so")) {
+      val library = destinationDir.resolve("arm64-v8a/$name")
+      val bytes = library.readBytes()
+      val offset = String(bytes, Charsets.ISO_8859_1).indexOf("libonnxruntime.so")
+      check(offset >= 0 && bytes[offset + oldName.size] == 0.toByte())
+      newName.copyInto(bytes, offset)
+      library.writeBytes(bytes)
+    }
+  }
+}
+
+tasks.named("preBuild") { dependsOn(extractSpeechRuntime) }
